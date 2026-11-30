@@ -1,6 +1,5 @@
 """BruteForce, KD-Tree and HNSW nearest-neighbor search.
-
-Direct port of the C++ implementations in main.cpp. Behaviour (parameters,
+ Behaviour (parameters,
 random seed, tie-breaking) is kept as close to the original as practical so
 that the Python engine benchmarks meaningfully against the same demo data.
 """
