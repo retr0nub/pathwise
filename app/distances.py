@@ -1,7 +1,6 @@
 """Distance / similarity metrics used by all three search algorithms.
 
-Mirrors the C++ `euclidean`, `cosine`, `manhattan` functions in main.cpp,
-but vectorized with NumPy instead of hand-rolled loops.
+Implemented with NumPy.
 """
 from __future__ import annotations
 
@@ -32,5 +31,5 @@ _METRICS = {
 
 
 def get_dist_fn(name: str):
-    """Same fallback behaviour as the C++ getDistFn: unknown -> euclidean."""
+    """Unknown metric names fall back to euclidean."""
     return _METRICS.get(name, euclidean)

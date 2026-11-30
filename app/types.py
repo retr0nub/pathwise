@@ -1,4 +1,4 @@
-"""Shared data types — mirrors VectorItem / DocItem structs in main.cpp."""
+"""Shared data types."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field

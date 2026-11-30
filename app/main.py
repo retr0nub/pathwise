@@ -1,8 +1,4 @@
-"""FastAPI port of the C++ httplib server in main.cpp.
-
-Every route below matches the original REST API 1:1 (same paths, same
-query/body params, same JSON shape) so the existing index.html frontend
-works against this server unmodified.
+"""FastAPI server: REST API and static frontend for Pathwise.
 
 Run:
     uvicorn app.main:app --host 0.0.0.0 --port 8080

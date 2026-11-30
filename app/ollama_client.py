@@ -1,5 +1,5 @@
-"""Thin wrapper around the local Ollama REST API — port of OllamaClient
-in main.cpp. Install: https://ollama.com
+"""Thin wrapper around the local Ollama REST API.
+Install: https://ollama.com
 Models:   ollama pull nomic-embed-text
           ollama pull llama3.2
 """
@@ -40,9 +40,8 @@ class OllamaClient:
             return None
 
     def generate(self, prompt: str) -> str:
-        """Returns an error string if Ollama is unavailable (matches the
-        C++ client's behaviour rather than raising, so callers can pass it
-        straight through as the "answer").
+        """Returns an error string if Ollama is unavailable, rather than
+        raising, so callers can pass it straight through as the "answer".
         """
         try:
             r = requests.post(

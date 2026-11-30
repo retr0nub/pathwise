@@ -1,5 +1,4 @@
-"""Splits long documents into overlapping word chunks before embedding —
-port of chunkText() in main.cpp.
+"""Splits long documents into overlapping word chunks before embedding.
 """
 from __future__ import annotations
 

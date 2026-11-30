@@ -1,8 +1,4 @@
-"""BruteForce, KD-Tree and HNSW nearest-neighbor search.
- Behaviour (parameters,
-random seed, tie-breaking) is kept as close to the original as practical so
-that the Python engine benchmarks meaningfully against the same demo data.
-"""
+"""BruteForce, KD-Tree and HNSW nearest-neighbor search."""
 from __future__ import annotations
 
 import heapq
@@ -116,9 +112,8 @@ class _HNode:
 
 
 class HNSW:
-    """Same construction/search logic as the C++ HNSW class: greedy descent
-    from the top layer down to an entry point, then a beam search (`ef`) at
-    layer 0. M/M0/ef_construction defaults match main.cpp's HNSW(16, 200).
+    """Multilayer proximity graph. Search is a greedy descent from the top layer down to an entry point, then a beam search (`ef`) at
+    layer 0. Defaults: M=16, M0=2*M, ef_build=200.
     """
 
     def __init__(self, m: int = 16, ef_build: int = 200, seed: int = 42) -> None:

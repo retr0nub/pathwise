@@ -1,5 +1,5 @@
 """VectorDB (16D demo index) and DocumentDB (HNSW over real Ollama
-embeddings) — port of the equivalent classes in main.cpp.
+embeddings).
 """
 from __future__ import annotations
 
@@ -118,8 +118,7 @@ class VectorDB:
 
 class DocumentDB:
     """HNSW-only index for real Ollama embeddings (768D), with a
-    brute-force fallback for small collections — mirrors DocumentDB in
-    main.cpp exactly (including the <10-items brute-force cutover).
+    brute-force fallback for small collections (fewer than 10 items).
     """
 
     def __init__(self) -> None:

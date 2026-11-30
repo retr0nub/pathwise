@@ -1,5 +1,5 @@
-"""20 pre-loaded 16D demo vectors across 4 categories — verbatim port of
-loadDemo() in main.cpp. Dims 0-3: CS | 4-7: Math | 8-11: Food | 12-15: Sports
+"""20 pre-loaded 16D demo vectors across 4 categories.
+Dims 0-3: CS | 4-7: Math | 8-11: Food | 12-15: Sports
 """
 from __future__ import annotations
 
