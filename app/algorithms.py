@@ -41,6 +41,7 @@ class BruteForce:
 @dataclass
 class _KDNode:
     item: VectorItem
+    key: np.ndarray  # the vector used for splitting (see KDTree.normalize)
     left: Optional["_KDNode"] = None
     right: Optional["_KDNode"] = None
 
@@ -52,24 +53,41 @@ class KDTree:
     is to *show* the degradation.
     """
 
-    def __init__(self, dims: int) -> None:
+    def __init__(self, dims: int, normalize: bool = False) -> None:
+        """Pruning compares coordinates, which is only valid for a distance
+        that coordinates bound. That holds for Euclidean and Manhattan. For
+        cosine, pass normalize=True: the tree then splits on unit vectors,
+        where cosine distance = (Euclidean distance)^2 / 2.
+        """
         self.dims = dims
+        self.normalize = normalize
         self.root: Optional[_KDNode] = None
 
-    def _insert(self, node: Optional[_KDNode], v: VectorItem, depth: int) -> _KDNode:
+    def _key(self, v: np.ndarray) -> np.ndarray:
+        if not self.normalize:
+            return v
+        norm = np.linalg.norm(v)
+        return v / norm if norm >= 1e-9 else np.zeros_like(v)
+
+    def _bound(self, diff: float) -> float:
+        """Smallest possible distance to a point beyond the splitting plane."""
+        # The small slack absorbs float32 rounding.
+        return 0.5 * diff * diff - 1e-6 if self.normalize else abs(diff) - 1e-6
+
+    def _insert(self, node: Optional[_KDNode], v: VectorItem, key: np.ndarray, depth: int) -> _KDNode:
         if node is None:
-            return _KDNode(item=v)
+            return _KDNode(item=v, key=key)
         axis = depth % self.dims
-        if v.emb[axis] < node.item.emb[axis]:
-            node.left = self._insert(node.left, v, depth + 1)
+        if key[axis] < node.key[axis]:
+            node.left = self._insert(node.left, v, key, depth + 1)
         else:
-            node.right = self._insert(node.right, v, depth + 1)
+            node.right = self._insert(node.right, v, key, depth + 1)
         return node
 
     def insert(self, v: VectorItem) -> None:
-        self.root = self._insert(self.root, v, 0)
+        self.root = self._insert(self.root, v, self._key(v.emb), 0)
 
-    def _knn(self, node: Optional[_KDNode], q: np.ndarray, k: int, depth: int,
+    def _knn(self, node: Optional[_KDNode], q: np.ndarray, qkey: np.ndarray, k: int, depth: int,
              dist: DistFn, heap: list[tuple[float, int, VectorItem]]) -> None:
         if node is None:
             return
@@ -81,15 +99,15 @@ class KDTree:
                 heapq.heappop(heap)
 
         axis = depth % self.dims
-        diff = q[axis] - node.item.emb[axis]
+        diff = float(qkey[axis] - node.key[axis])
         closer, farther = (node.left, node.right) if diff < 0 else (node.right, node.left)
-        self._knn(closer, q, k, depth + 1, dist, heap)
-        if len(heap) < k or abs(diff) < -heap[0][0]:
-            self._knn(farther, q, k, depth + 1, dist, heap)
+        self._knn(closer, q, qkey, k, depth + 1, dist, heap)
+        if len(heap) < k or self._bound(diff) < -heap[0][0]:
+            self._knn(farther, q, qkey, k, depth + 1, dist, heap)
 
     def knn(self, q: np.ndarray, k: int, dist: DistFn) -> list[tuple[float, int]]:
         heap: list[tuple[float, int, VectorItem]] = []
-        self._knn(self.root, q, k, 0, dist, heap)
+        self._knn(self.root, q, self._key(q), k, 0, dist, heap)
         r = [(-neg_d, item_id) for neg_d, item_id, _ in heap]
         r.sort(key=lambda p: p[0])
         return r
@@ -163,9 +181,25 @@ class HNSW:
         res.sort(key=lambda p: p[0])
         return res
 
-    @staticmethod
-    def _select_nbrs(cands: list[tuple[float, int]], max_m: int) -> list[int]:
-        return [nid for _, nid in cands[:max_m]]
+    def _select_nbrs(self, cands: list[tuple[float, int]], max_m: int, dist: DistFn) -> list[int]:
+        """Pick neighbours in different directions (HNSW paper, algorithm 4).
+
+        Taking only the closest candidates links a cluster to itself and leaves
+        no way out of it. So a candidate is skipped if it is closer to an
+        already chosen neighbour than to the node itself. Free places are then
+        filled with the closest skipped ones.
+        """
+        chosen: list[int] = []
+        skipped: list[int] = []
+        for d, nid in cands:
+            if len(chosen) >= max_m:
+                break
+            emb = self.G[nid].item.emb
+            if all(d <= dist(emb, self.G[c].item.emb) for c in chosen):
+                chosen.append(nid)
+            else:
+                skipped.append(nid)
+        return chosen + skipped[:max_m - len(chosen)]
 
     def insert(self, item: VectorItem, dist: DistFn) -> None:
         item_id = item.id
@@ -187,7 +221,8 @@ class HNSW:
         for lc in range(min(self.top_layer, lvl), -1, -1):
             w = self._search_layer(item.emb, ep, self.ef_build, lc, dist)
             max_m = self.M0 if lc == 0 else self.M
-            sel = self._select_nbrs(w, max_m)
+            # A new node gets M links; the bottom layer may later grow to M0.
+            sel = self._select_nbrs(w, self.M, dist)
             self.G[item_id].nbrs[lc] = sel
 
             for nid in sel:
@@ -202,7 +237,7 @@ class HNSW:
                     ds = [(dist(nnode.item.emb, self.G[c].item.emb), c)
                           for c in conn if c in self.G]
                     ds.sort(key=lambda p: p[0])
-                    nnode.nbrs[lc] = [c for _, c in ds[:max_m]]
+                    nnode.nbrs[lc] = self._select_nbrs(ds, max_m, dist)
 
             if w:
                 ep = w[0][1]

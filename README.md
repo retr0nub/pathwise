@@ -181,6 +181,8 @@ KD-Tree recursively partitions the vector space across dimensions.
 
 During search, branches can be pruned when their distance bounds cannot improve the current candidates.
 
+Coordinate-based pruning is not valid for raw cosine distance, so cosine searches use a second tree built on unit vectors. There, cosine distance equals half the squared Euclidean distance, and pruning is exact.
+
 KD-Trees can work well for lower-dimensional data, but their effectiveness decreases as dimensionality increases due to the **curse of dimensionality**.
 
 ---
@@ -571,6 +573,14 @@ Pathwise can run the same query through all three search implementations:
 
 The bundled demo dataset contains only 20 vectors, so the built-in benchmark is primarily for demonstrating the algorithms.
 
+To measure speed and recall on larger datasets:
+
+```bash
+python benchmarks/benchmark.py 5000 64
+```
+
+Run the tests with `pip install pytest httpx` and `pytest tests/ -v`.
+
 For meaningful scalability testing, larger datasets should be used and evaluated using:
 
 - Search latency
@@ -645,9 +655,10 @@ Pathwise is an educational and portfolio implementation rather than a production
 
 Current limitations include:
 
-- vectors and documents are stored in memory
+- the search indexes live in memory; documents are saved in SQLite and re-indexed on start
+- demo vectors are not saved
+- on small datasets, brute force as one NumPy matrix operation is faster than this pure-Python HNSW
 - the bundled demo dataset is small
-- HNSW neighbor selection is intentionally simplified
 - no persistent index snapshots
 - no distributed/sharded indexing
 - no authentication or authorization
@@ -659,17 +670,18 @@ Current limitations include:
 
 ## 🔮 Future Improvements
 
-- [ ] Persistent vector/index storage
+- [x] Persistent document storage
+- [ ] Persistent index snapshots
 - [ ] Configurable HNSW `M` and `efSearch`
-- [ ] Advanced HNSW neighbor-selection heuristics
-- [ ] Recall@K evaluation against brute-force ground truth
+- [x] HNSW neighbor-selection heuristic
+- [x] Recall@K evaluation against brute-force ground truth
 - [ ] Large-scale benchmarks: 10K / 100K / 1M vectors
 - [ ] Memory and throughput benchmarking
 - [ ] RAG source citations
-- [ ] Improved grounded-answer handling
+- [x] Grounded answers (context only)
 - [ ] Authentication and API keys
 - [ ] Structured logging and monitoring
-- [ ] Automated unit/integration tests
+- [x] Automated unit tests
 - [ ] CI/CD pipeline
 - [ ] Docker support
 

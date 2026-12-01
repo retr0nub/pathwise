@@ -30,10 +30,13 @@ app.add_middleware(
 )
 
 db = VectorDB(DIMS)
-doc_db = DocumentDB()
+ROOT_DIR = Path(__file__).resolve().parent.parent
+STATIC_DIR = ROOT_DIR / "static"
+
+doc_db = DocumentDB(ROOT_DIR / "data" / "documents.db")
 ollama = OllamaClient()
 
-STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+NO_ANSWER = "I couldn't find the answer in your documents."
 
 
 @app.on_event("startup")
@@ -235,16 +238,15 @@ def doc_ask(body: DocAskBody):
 
     ctx = "".join(f"[{i + 1}] {d.title}:\n{d.text}\n\n" for i, (_, d) in enumerate(hits))
     prompt = (
-        "You are a helpful assistant. Answer the user's question directly. "
-        "Use the provided context if it contains relevant information. "
-        "If it doesn't, just use your own general knowledge. "
-        "IMPORTANT: Do NOT mention the 'context', 'provided text', or say things like "
-        "'the context doesn't mention'. Just answer the question naturally.\n\n"
+        "Answer the question using only the context below. "
+        "Do not use any other knowledge. "
+        f"If the context does not contain the answer, reply exactly: {NO_ANSWER}\n\n"
         f"Context:\n{ctx}"
         f"Question: {body.question}\n\n"
         "Answer:"
     )
-    answer = ollama.generate(prompt)
+    # With no relevant chunks there is nothing to answer from, so skip the LLM.
+    answer = ollama.generate(prompt) if hits else NO_ANSWER
 
     return {
         "answer": answer,
